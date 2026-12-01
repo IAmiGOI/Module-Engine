@@ -14,16 +14,35 @@ const MOMENTS = 7;
 const MAX_TOKENS = 6000;
 const SPEAKS = /\b(answer|answers|answered|reply|replies|says|said|speak|speaks|tells|told|asks|line|words|voice|retort|retorts|quips|jokes)\b/i;
 
+/** Как говорит: Spiritual 5 и реплики из примеров диалогов карточки. Пусто — блока нет. */
+const talk = (character, { user, examples }) => {
+    const manner = sections(character.spiritual, [5]);
+    const lines = voiceLines(examples, { name: character.name, user });
+    const body = [manner, lines ? `In their own voice, from their source:\n${lines}` : ''].filter(Boolean).join('\n\n');
+    return body ? `**How They Talk**\n${body}` : '';
+};
+
 const sections = (part, nos) => nos.map(no => (part?.[no] ?? []).map(line => `- ${text(line).replace(/^\[[^\]]*\]\s*/, '')}`).join('\n')).filter(Boolean).join('\n');
 
-/** Блок человека: психика, своё самоописание, как он стоит, сроки, тело, знания, знакомство с пользователем, прошлые моменты. */
-export function personBlock(character, { now = 0, rpNow = 0, user = 'the user' } = {}) {
+/**
+ * Примеры диалогов карточки → реплики голосом человека: макросы ST заменены именами, разделители `<START>` убраны.
+ * Это голос из источника, а не его прошлые слова: свои `says` модель и так видит в моментах, и по ним скатывается в повтор.
+ */
+export function voiceLines(examples, { name = '', user = 'the user' } = {}) {
+    return (Array.isArray(examples) ? examples : [examples]).map(text).filter(Boolean).join('\n\n')
+        .replace(/\{\{\s*char\s*\}\}/gi, name).replace(/\{\{\s*user\s*\}\}/gi, user)
+        .split('\n').filter(line => !/^\s*<\s*start\s*>\s*$/i.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Блок человека: психика, своё самоописание, как говорит, как он стоит, сроки, тело, знания, знакомство с пользователем, прошлые моменты. */
+export function personBlock(character, { now = 0, rpNow = 0, user = 'the user', examples = [] } = {}) {
     const moments = (Array.isArray(character.moments) ? character.moments : []).slice(-MOMENTS)
         .map((item, at) => `Moment ${at + 1}: took — ${text(item.took)}; inner — ${text(item.inner)}; did — ${text(item.does)}${text(item.says) ? `; said — ${text(item.says)}` : ''}`);
     const deadlines = renderDeadlines([character], { now: rpNow }).split('\n').slice(1).join('\n');
     return [
         `**True Of Them**\n${(character.psyche ?? []).map(line => `- ${line}`).join('\n') || '- (no report yet)'}`,
-        `**Their Own Account**\n${[sections(character.decree, [2]), sections(character.spiritual, [1, 4, 5])].filter(Boolean).join('\n')}`,
+        `**Their Own Account**\n${[sections(character.decree, [2]), sections(character.spiritual, [1, 4])].filter(Boolean).join('\n')}`,
+        talk(character, { user, examples }),
         `**How They Stand Now**\n${sections(character.decree, [1, 3, 4, 5])}`,
         deadlines ? `**What Hangs Over Them**\n${deadlines}` : '',
         `**Their Body And What They Carry**\n${sections(character.material, [1, 4, 5, 6])}`,
@@ -104,12 +123,14 @@ export function createSimulator({ call, banks, store, getSettings = () => ({}), 
         return here.slice(0, Math.max(1, Number(settings().simulator?.maxPeople) || 3));
     }
 
+    const examplesOf = character => { try { return banks?.examplesFor?.([character.name]) ?? []; } catch { return []; } };
+
     async function one(character, { event, before = [], now, rpNow, user, signal }) {
         const name = character.name;
         const kind = text(character.kind) === 'mind' ? 'mind' : 'person';
         const messages = [
-            { role: 'system', content: fillPrompt(promptText(SIMULATOR_SYSTEM), { name, kind, language: 'the language of the story' }) },
-            { role: 'system', content: personBlock(character, { now, rpNow, user }) },
+            { role: 'system', content: fillPrompt(promptText(SIMULATOR_SYSTEM), { name, kind, language: 'English' }) },
+            { role: 'system', content: personBlock(character, { now, rpNow, user, examples: examplesOf(character) }) },
             { role: 'user', content: fillPrompt(SIMULATOR_TASK, { name, event: before.length ? `${event}\n\n${fillPrompt(SIMULATOR_SAME_MOMENT, { others: before.map(seenOf).join('\n') })}` : event }) },
         ];
         const workerId = workerOf(settings());

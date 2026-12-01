@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSimulator, renderAccounts, personBlock } from '../cores/decision/simulator.js';
+import { createSimulator, renderAccounts, personBlock, voiceLines } from '../cores/decision/simulator.js';
 import { createGreatBank } from '../cores/decision/bank-great.js';
 import { buildInscription } from '../libraries/core/decision-push.js';
 import { clampDecisionSettings } from '../libraries/core/decision-settings.js';
-import { SIMULATOR_SYSTEM, SIMULATOR_TASK, RESOLVER_ACCOUNTS } from '../libraries/core/decision-prompts.js';
+import { SIMULATOR_SYSTEM, SIMULATOR_TASK, RESOLVER_ACCOUNTS, ACCOUNT_FIELDS } from '../libraries/core/decision-prompts.js';
 
 const mara = { name: 'Mara', importance: 'main', psyche: ['She counts hours instead of sleeping.'], decree: { 1: ['Her brother is a hostage.'], 3: ['Today: get through the night.'] }, deadlines: [{ at: 360, what: 'Daniel dead, or Tomas dies' }] };
 
@@ -114,4 +114,31 @@ test('people share one moment: in turn, each with their own prompt, the next one
     assert.match(task, /THEN, IN THE SAME MOMENT[^\n]*\n- Karlstahl: Puts the sheet down\.; says: "Sit, Major\."/);
     assert.doesNotMatch(task, /SECRET-ANGER|SECRET-WANT/);
     assert.doesNotMatch(requests[0].messages.at(-1).content, /IN THE SAME MOMENT/);
+});
+
+test('the words come last, right after how the person feels and looks: on Flash what stands next to them is what they are written from', () => {
+    const fields = Object.keys(ACCOUNT_FIELDS);
+    assert.deepEqual(fields.slice(-4), ['inner', 'shows', 'says', 'shift']);
+    assert.ok(fields.indexOf('does') < fields.indexOf('inner') && fields.indexOf('holds_back') < fields.indexOf('does'));
+});
+
+test('How They Talk carries their speech section and the card\'s example lines in their voice, with names in place of macros', () => {
+    const lena = { name: 'Lena', spiritual: { 1: ['Values quiet.'], 5: ['Short sentences, swallows the ends.'] } };
+    const block = personBlock(lena, { user: 'Sasha', examples: ['<START>\n{{char}}: "Not now."\n{{user}}: "When?"'] });
+    assert.match(block, /\*\*How They Talk\*\*\n- Short sentences, swallows the ends\.\n\nIn their own voice, from their source:\nLena: "Not now\."\nSasha: "When\?"/);
+    assert.doesNotMatch(block, /<START>|\{\{/);
+    assert.doesNotMatch(block.split('**How They Talk**')[0], /swallows the ends/);
+    assert.equal(voiceLines([], { name: 'Lena' }), '');
+    assert.doesNotMatch(personBlock({ name: 'Otto' }), /How They Talk/);
+});
+
+test('the simulator takes the card\'s example dialogue for the person and asks for English words', async () => {
+    const requests = [];
+    const call = async (contract, params = {}) => { if (contract === 'model.generate') { requests.push(params); return account({ took: 'x', inner: 'y', does: 'Carries on.' }); } return undefined; };
+    const bank = { mara: { ...mara } };
+    const banks = { great: { load: async () => structuredClone(bank) }, examplesFor: names => (names.includes('Mara') ? ['{{char}}: "Count with me."'] : []) };
+    const simulator = createSimulator({ call, banks, store: { roster: () => ({ active: ['Mara'] }) }, getSettings: () => ({ simulator: { enabled: true } }) });
+    await simulator.accountsFor({ chat: [{ is_user: false, mes: 'Night.' }, { is_user: true, mes: 'Hi.' }] });
+    assert.match(requests[0].messages[1].content, /In their own voice, from their source:\nMara: "Count with me\."/);
+    assert.match(requests[0].messages[0].content, /in English:/);
 });

@@ -10,6 +10,7 @@ Nobody is watching, and nothing has to come of this moment. {{name}} owes it no 
 WHAT YOU ARE GIVEN
 - **True Of Them** — a report on {{name}}'s mind. {{name}} does not know it in these words and never says it.
 - **Their Own Account** — how {{name}} sees themselves, wrong in places. Whatever {{name}} says about themselves comes from here.
+- **How They Talk** — how {{name}}'s speech and thinking go, and lines in {{name}}'s own voice from their source. The lines show how {{name}} sounds; they did not happen here and are not to be said again.
 - **How They Stand Now** — their day, their mood, and how they hold: which pull in them is the stronger, and what would have to happen to turn it. It holds until something has actually happened that turns it. Being asked, told or pressed is not such a thing, the first time or the fifth.
 - **What Hangs Over Them** — deadlines, by the clock of the story, and how much time is left.
 - **What They Know** — all the knowledge {{name}} has. What is not there, and was not in front of them just now, they do not know.
@@ -33,18 +34,21 @@ What is going on in {{name}} now, and what does {{name}} do?`;
 export const SIMULATOR_SAME_MOMENT = `THEN, IN THE SAME MOMENT — what the others here did and said, one after another, as far as it could be seen and heard:
 {{others}}`;
 
-/** Поля инструмента `account` — порядок вывода: восприятие, состояние и своё занятие, потом поступок и слова. */
+/**
+ * Поля инструмента `account` — порядок вывода: восприятие, своё занятие и желания, поступок, потом чувство и вид, и слова последними.
+ * Слова пишутся сразу после inner/shows: у Flash окно внимания слоя ~128 токенов, рядом со словами должно стоять состояние, а не разбор.
+ */
 export const ACCOUNT_FIELDS = Object.freeze({
     took: 'What of it reached {{name}}, and what they made of it — through what they themselves care about, which may not be what was meant. "Nothing" when it passed them by.',
     learned: 'Facts {{name}} now knows and did not know before, one per line, as they understand them. Empty when there are none.',
-    inner: 'What is in them now — feeling and body, in a few words.',
     busy_with: 'What they were occupied with and still are: their own business at this moment.',
     wants: 'What they want right now. It need not concern anyone present.',
     holds_back: 'What they feel or think and keep from showing, and from whom. Empty when nothing.',
     does: 'What their body does now, deeds in order. "Carries on" is an answer.',
     tries: 'Any deed above that their body may not manage — it takes skill, strength, speed or a power: what they try, and by what means.',
-    says: 'Their words exactly, and to whom — only what they say in this moment, before anyone else could answer. Whenever does has {{name}} speak, answer or tell, the words are here. Empty only when they say nothing.',
+    inner: 'What is in them now — feeling and body, in a few words.',
     shows: 'What someone looking at them now would see of what is inside — the surface only.',
+    says: 'Their words exactly, and to whom — only what they say in this moment, before anyone else could answer. Whenever does has {{name}} speak, answer or tell, the words are here. Empty only when they say nothing.',
     shift: 'Only when something lasting has changed in them: what changed, and the thing that happened which changed it.',
 });
 
